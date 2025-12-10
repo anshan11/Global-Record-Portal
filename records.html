@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Records – Global Portal</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Minimal overrides to ensure table looks good even if style.css not present */
+    .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:15px; }
+    .toolbar input { flex:1; padding:10px; border-radius:4px; border:1px solid #ccc; }
+    .toolbar button { padding:10px 12px; border-radius:6px; border:none; background:#003366; color:#fff; cursor:pointer; }
+    .toolbar .muted { color:#444; margin-left:8px; font-size:14px; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; background:#fff; border-radius:6px; overflow:hidden; }
+    th, td { padding:10px; border-bottom:1px solid #eee; text-align:center; font-size:14px; color:#222; }
+    th { background:#f5f7fa; font-weight:600; }
+    .avatar { width:48px; height:48px; border-radius:50%; object-fit:cover; display:inline-block; }
+    .action-btn { padding:6px 8px; border-radius:6px; border:none; cursor:pointer; }
+    .delete { background:#ff4d4f; color:#fff; }
+    .download-link { color:#003366; text-decoration:none; font-weight:600; }
+    .empty-state { padding:24px; text-align:center; color:#666; background:#fff; border-radius:6px; }
+    .controls-right { display:flex; gap:8px; align-items:center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Submitted Records</h1>
+</header>
+
+<main class="container wide card" style="margin-top:24px; margin-bottom:40px;">
+  <div class="toolbar">
+    <input id="search" placeholder="Search by name, email or service..." aria-label="Search records">
+
+    <div class="controls-right">
+      <button id="exportBtn" title="Export visible rows to CSV">Export CSV</button>
+      <button id="clearBtn" title="Clear all records">Clear All</button>
+      <a href="index.html" style="display:inline-block;padding:10px 12px;background:#e9ecef;border-radius:6px;color:#003366;text-decoration:none;">New Entry</a>
+    </div>
+  </div>
+
+  <div id="count" class="muted" style="margin-bottom:8px;">Total Records: 0</div>
+
+  <div id="tableWrap">
+    <table aria-describedby="count" role="table">
+      <thead>
+        <tr>
+          <th scope="col">Photo</th>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Service</th>
+          <th scope="col">Mobile</th>
+          <th scope="col">Age</th>
+          <th scope="col">Attachment</th>
+          <th scope="col">Date</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div id="empty" class="empty-state" style="display:none; margin-top:12px;">
+    No records found. Add a new record from the <a href="index.html">Entry page</a>.
+  </div>
+</main>
+
+<footer>
+  <a href="index.html">Back to Entry</a>
+</footer>
+
+<script>
+(function(){
+  // DOM elements
+  const rowsEl = document.getElementById('rows');
+  const searchEl = document.getElementById('search');
+  const countEl = document.getElementById('count');
+  const clearBtn = document.getElementById('clearBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const emptyEl = document.getElementById('empty');
+
+  // Load data safely
+  let data = [];
+  try {
+    data = JSON.parse(localStorage.getItem('globalData')) || [];
+    if (!Array.isArray(data)) data = [];
+  } catch (err) {
+    console.error('Failed to parse localStorage globalData', err);
+    data = [];
+  }
+
+  // Render function
+  function render(list) {
+    rowsEl.innerHTML = '';
+    if (!list || list.length === 0) {
+      emptyEl.style.display = 'block';
+      countEl.textContent = 'Total Records: 0';
+      return;
+    } else {
+      emptyEl.style.display = 'none';
+    }
+
+    const frag = document.createDocumentFragment();
+    list.forEach(record => {
+      const tr = document.createElement('tr');
+
+      // Photo cell
+      const tdPhoto = document.createElement('td');
+      if (record.photo) {
+        const img = document.createElement('img');
+        img.src = record.photo;
+        img.alt = record.name || 'photo';
+        img.className = 'avatar';
+        tdPhoto.appendChild(img);
+      } else {
+        tdPhoto.textContent = '-';
+      }
+      tr.appendChild(tdPhoto);
+
+      // Basic text cells
+      const fields = ['name','email','service','mobile','age','date'];
+      fields.forEach(f => {
+        const td = document.createElement('td');
+        td.textContent = record[f] ?? '-';
+        tr.appendChild(td);
+      });
+
+      // Attachment
+      const tdFile = document.createElement('td');
+      if (record.file) {
+        const a = document.createElement('a');
+        a.href = record.file;
+        a.download = (record.fileName || 'attachment');
+        a.textContent = 'Download';
+        a.className = 'download-link';
+        tdFile.appendChild(a);
+      } else {
+        tdFile.textContent = '-';
+      }
+      // Note: we added date earlier, need to reorder - move tdFile before date
+      // To preserve column order set earlier, replace the last appended (date) with file and date properly:
+      // But for simplicity we'll re-build the row properly below.
+      // (We will actually rebuild row to maintain column order)
+
+      // Rebuild row properly to maintain order:
+    });
+
+    // Simpler: build rows by mapping instead of the loop above
+    rowsEl.innerHTML = list.map(r => {
+      const photoCell = r.photo ? `<img src="${r.photo}" class="avatar" alt="${escapeHtml(r.name||'photo')}">` : '-';
+      const fileCell = r.file ? `<a href="${r.file}" download class="download-link">Download</a>` : '-';
+      return `
+        <tr data-id="${r.id}">
+          <td>${photoCell}</td>
+          <td>${escapeHtml(r.name || '-')}</td>
+          <td>${escapeHtml(r.email || '-')}</td>
+          <td>${escapeHtml(r.service || '-')}</td>
+          <td>${escapeHtml(r.mobile || '-')}</td>
+          <td>${escapeHtml(String(r.age || '-'))}</td>
+          <td>${fileCell}</td>
+          <td>${escapeHtml(r.date || '-')}</td>
+          <td>
+            <button class="action-btn delete" data-id="${r.id}" title="Delete record">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    countEl.textContent = 'Total Records: ' + list.length;
+  }
+
+  // Escape helper to avoid accidental HTML injection when showing text
+  function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  // Initial render
+  render(data);
+
+  // Live search (name, email, service)
+  searchEl.addEventListener('input', function(){
+    const q = this.value.trim().toLowerCase();
+    if (!q) {
+      render(data);
+      return;
+    }
+    const filtered = data.filter(d => {
+      return (d.name && d.name.toLowerCase().includes(q)) ||
+             (d.email && d.email.toLowerCase().includes(q)) ||
+             (d.service && d.service.toLowerCase().includes(q));
+    });
+    render(filtered);
+  });
+
+  // Delete handler (event delegation)
+  rowsEl.addEventListener('click', function(e){
+    const btn = e.target.closest('button.delete');
+    if (!btn) return;
+    const id = btn.getAttribute('data-id');
+    if (!id) return;
+    if (!confirm('Delete this record?')) return;
+
+    // remove from data and localStorage
+    data = data.filter(d => String(d.id) !== String(id));
+    localStorage.setItem('globalData', JSON.stringify(data));
+    // re-run current filter
+    const q = searchEl.value.trim().toLowerCase();
+    if (q) {
+      const filtered = data.filter(d => {
+        return (d.name && d.name.toLowerCase().includes(q)) ||
+               (d.email && d.email.toLowerCase().includes(q)) ||
+               (d.service && d.service.toLowerCase().includes(q));
+      });
+      render(filtered);
+    } else {
+      render(data);
+    }
+  });
+
+  // Clear all
+  clearBtn.addEventListener('click', function(){
+    if (!confirm('Clear ALL records? This cannot be undone.')) return;
+    data = [];
+    localStorage.removeItem('globalData');
+    render([]);
+  });
+
+  // Export visible rows to CSV
+  exportBtn.addEventListener('click', function(){
+    const q = searchEl.value.trim().toLowerCase();
+    const list = q ? data.filter(d => {
+      return (d.name && d.name.toLowerCase().includes(q)) ||
+             (d.email && d.email.toLowerCase().includes(q)) ||
+             (d.service && d.service.toLowerCase().includes(q));
+    }) : data;
+
+    if (!list.length) {
+      alert('No records to export.');
+      return;
+    }
+
+    // Build CSV (name,email,service,mobile,age,date)
+    const header = ['Name','Email','Service','Mobile','Age','Date'];
+    const rows = list.map(r => [
+      csvSafe(r.name),
+      csvSafe(r.email),
+      csvSafe(r.service),
+      csvSafe(r.mobile),
+      csvSafe(String(r.age || '')),
+      csvSafe(r.date)
+    ]);
+    const csvContent = [header, ...rows].map(r => r.join(',')).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'records_export.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  function csvSafe(value) {
+    if (value === undefined || value === null) return '';
+    const s = String(value).replace(/"/g, '""');
+    // wrap in quotes if contains comma or newline
+    return (/[,\n]/.test(s)) ? `"${s}"` : s;
+  }
+
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Global Record Portal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>Global Record Portal</h1>
+  <p>Official Digital Submission System</p>
+</header>
+
+<main class="container">
+  <form id="form" class="card">
+    <h2>New Record Entry</h2>
+
+    <label>Full Name</label>
+    <input id="name" required>
+
+    <label>Email Address</label>
+    <input id="email" type="email" required>
+
+    <label>Service Category</label>
+    <input id="service" required>
+
+    <label>Mobile Number</label>
+    <input id="mobile" required>
+
+    <label>Age</label>
+    <input id="age" type="number" required>
+
+    <label>Profile Photo</label>
+    <input id="photo" type="file" accept="image/*">
+
+    <label>Attachment</label>
+    <input id="file" type="file">
+
+    <button type="submit">Submit Record</button>
+  </form>
+</main>
+
+<footer>
+  <a href="records.html">View Submitted Records</a>
+</footer>
+
+<script>
+document.getElementById("form").addEventListener("submit", async function(e){
+  e.preventDefault();
+
+  // ✅ FIXED – SAFE INPUT READING
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const service = document.getElementById("service").value.trim();
+  const mobile = document.getElementById("mobile").value.trim();
+  const age = document.getElementById("age").value;
+
+  if(!name){
+    alert("Name cannot be empty");
+    return;
+  }
+
+  const readFile = file => new Promise(resolve => {
+    if(!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+
+  const photoData = await readFile(photo.files[0]);
+  const fileData = await readFile(file.files[0]);
+
+  const record = {
+    id: Date.now(),
+    name,
+    email,
+    service,
+    mobile,
+    age,
+    photo: photoData,
+    file: fileData,
+    date: new Date().toLocaleString()
+  };
+
+  const data = JSON.parse(localStorage.getItem("globalData")) || [];
+  data.push(record);
+  localStorage.setItem("globalData", JSON.stringify(data));
+
+  alert("✅ Record Saved Successfully");
+  this.reset();
+});
+</script>
+
+</body>
+</html>
